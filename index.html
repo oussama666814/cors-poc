@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>CORS Security Tester</title>
+<style>
+body {
+    background: #111827;
+    color: #e5e7eb;
+    font-family: Arial;
+    padding: 20px;
+}
+input, select, textarea, button {
+    width: 100%;
+    padding: 10px;
+    margin: 7px 0;
+    box-sizing: border-box;
+    background: #1f2937;
+    color: white;
+    border: 1px solid #374151;
+    border-radius: 5px;
+}
+button { background: #2563eb; cursor: pointer; }
+pre {
+    background: #030712;
+    padding: 15px;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+</style>
+</head>
+<body>
+
+<h2>CORS PoC Tester</h2>
+
+<input id="url" placeholder="https://target.com/api/profile">
+
+<select id="method">
+<option>GET</option>
+<option>POST</option>
+<option>PUT</option>
+<option>PATCH</option>
+<option>DELETE</option>
+</select>
+
+<select id="credentials">
+<option value="include">Include Cookies</option>
+<option value="omit">Without Cookies</option>
+</select>
+
+<textarea id="body" rows="5">{"test":"cors-poc"}</textarea>
+
+<button onclick="runTest()">Run CORS Test</button>
+
+<h3>Result</h3>
+<pre id="result">Waiting...</pre>
+
+<script>
+async function runTest() {
+
+    const url = document.getElementById("url").value;
+    const method = document.getElementById("method").value;
+    const credentials = document.getElementById("credentials").value;
+    const body = document.getElementById("body").value;
+    const output = document.getElementById("result");
+
+    output.textContent = "Sending request...";
+
+    try {
+        const options = {
+            method,
+            credentials,
+            mode: "cors",
+            headers: {
+                "Content-Type": "application/json"
+            }
+        };
+
+        if (!["GET", "HEAD"].includes(method)) {
+            options.body = body;
+        }
+
+        const response = await fetch(url, options);
+
+        const responseBody = await response.text();
+
+        output.textContent =
+            "CORS SUCCESS: Response readable!\n\n" +
+            "Status: " + response.status + "\n" +
+            "URL: " + response.url + "\n\n" +
+            "Headers:\n" +
+            [...response.headers].map(h => h.join(": ")).join("\n") +
+            "\n\nBody:\n" + responseBody;
+
+    } catch (error) {
+        output.textContent =
+            "REQUEST FAILED OR RESPONSE BLOCKED BY CORS\n\n" +
+            error.toString();
+    }
+}
+</script>
+
+</body>
+</html>
