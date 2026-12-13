@@ -57,7 +57,6 @@ pre {
 
 <script>
 async function runTest() {
-
     const url = document.getElementById("url").value;
     const method = document.getElementById("method").value;
     const credentials = document.getElementById("credentials").value;
@@ -68,10 +67,37 @@ async function runTest() {
 
     try {
         const options = {
-    method,
-    credentials: "include",
-    mode: "cors"
-};
+            method: method,
+            mode: "cors",
+            credentials: credentials
+        };
+
+        // JSON is added only to methods that need a body
+        if (["POST", "PUT", "PATCH"].includes(method)) {
+            options.headers = {
+                "Content-Type": "application/json"
+            };
+            options.body = body;
+        }
+
+        if (method === "DELETE") {
+            // No JSON body by default
+        }
+
+        const response = await fetch(url, options);
+        const responseBody = await response.text();
+
+        output.textContent =
+            "CORS SUCCESS: Response readable!\n\n" +
+            "Status: " + response.status +
+            "\nMethod: " + method +
+            "\n\nResponse:\n" + responseBody;
+
+    } catch (error) {
+        output.textContent =
+            "CORS ERROR:\n" + error.message;
+    }
+}
 
 if (!["GET", "HEAD"].includes(method)) {
     options.headers = {
