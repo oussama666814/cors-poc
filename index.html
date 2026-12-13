@@ -80,9 +80,6 @@ if (!["GET", "HEAD"].includes(method)) {
 
     options.body = body;
 }
-        if (!["GET", "HEAD"].includes(method)) {
-            options.body = body;
-        }
 
         const response = await fetch(url, options);
 
