@@ -1,247 +1,215 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Dragon CORS Tester</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dragon CORS Cookie Tester</title>
 <style>
-* { box-sizing: border-box; }
-body {
-    margin: 0;
-    padding: 20px;
-    background: #10141c;
-    color: #e6edf3;
-    font-family: Arial, sans-serif;
+*{box-sizing:border-box}
+body{
+  background:#10141c;color:#e6edf3;
+  font-family:Arial,sans-serif;padding:18px;margin:0
 }
-.container {
-    max-width: 850px;
-    margin: auto;
+main{max-width:850px;margin:auto}
+h2{color:#58a6ff}
+.panel{
+  background:#191f2b;border:1px solid #303b4b;
+  border-radius:10px;padding:16px;margin:15px 0
 }
-h1 { color: #58a6ff; }
-.panel {
-    background: #191f2b;
-    border: 1px solid #303b4b;
-    border-radius: 10px;
-    padding: 16px;
-    margin: 15px 0;
+label{display:block;margin:12px 0 6px}
+input,select{
+  width:100%;padding:12px;background:#0d1117;
+  border:1px solid #3b4657;color:white;border-radius:6px
 }
-label {
-    display: block;
-    margin: 12px 0 6px;
-    color: #b9c5d3;
+button{
+  background:#238636;color:white;border:0;
+  padding:13px 20px;border-radius:6px;
+  margin-top:16px;width:100%;font-weight:bold
 }
-input, select, textarea {
-    width: 100%;
-    padding: 11px;
-    border-radius: 6px;
-    border: 1px solid #3b4657;
-    background: #0d1117;
-    color: white;
+button:disabled{opacity:.5}
+pre{
+  background:#0d1117;padding:13px;border-radius:7px;
+  white-space:pre-wrap;overflow-wrap:anywhere;direction:ltr;
+  text-align:left
 }
-textarea {
-    min-height: 100px;
-    resize: vertical;
-}
-button {
-    background: #238636;
-    color: white;
-    border: 0;
-    padding: 12px 18px;
-    border-radius: 6px;
-    cursor: pointer;
-    margin-top: 15px;
-    font-weight: bold;
-}
-button:disabled { opacity: .5; }
-pre {
-    background: #0d1117;
-    padding: 12px;
-    border-radius: 6px;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    overflow-x: auto;
-}
-.status { font-weight: bold; }
-.muted { color: #9da7b3; font-size: 13px; }
-.hidden { display: none; }
+.small{color:#9da7b3;font-size:13px;line-height:1.7}
 </style>
 </head>
 <body>
-<div class="container">
+<main>
 
-<h1>🐉 Dragon CORS Tester</h1>
-<p class="muted">External-origin API response testing</p>
+<h2>🐉 Dragon CORS Cookie Tester</h2>
+<p class="small">
+External Origin / Automatic Cookie Authentication
+</p>
 
 <div class="panel">
-    <label>Target URL</label>
-    <input id="url"
-    value="https://app.schoolinks.com/api/v1/sl_users/me/">
+<label>Target URL</label>
+<input id="url"
+value="https://app.schoolinks.com/api/v1/sl_users/me/">
 
-    <label>HTTP Method</label>
-    <select id="method">
-        <option>GET</option>
-    </select>
+<label>HTTP Method</label>
+<select id="method">
+<option value="GET">GET</option>
+</select>
 
-    <label>Authentication</label>
-    <select id="auth" onchange="toggleToken()">
-        <option value="none">Without Authorization</option>
-        <option value="bearer">Bearer Token</option>
-    </select>
+<label>Authentication</label>
+<select disabled>
+<option>Cookies only — no Authorization header</option>
+</select>
 
-    <div id="tokenBox" class="hidden">
-        <label>Bearer Token (test account only)</label>
-        <input id="token" type="password"
-        placeholder="Paste your test token">
-        <p class="muted">
-            Token is not saved or displayed in results.
-        </p>
-    </div>
+<label>Credentials</label>
+<select id="credentials">
+<option value="include">Include eligible cookies</option>
+<option value="omit">Do not send cookies</option>
+</select>
 
-    <label>Request Body (optional)</label>
-    <textarea id="body"
-    placeholder="GET request does not require a body"></textarea>
+<button id="run" onclick="test()">Start Cookie Test</button>
 
-    <label>Credentials</label>
-    <select id="credentials">
-        <option value="omit">Omit cookies</option>
-        <option value="include">Include eligible cookies</option>
-    </select>
-
-    <button id="run" onclick="runTest()">Start CORS Test</button>
+<p class="small">
+The browser decides whether cookies are eligible to be sent.
+This page never reads or copies cookie values.
+</p>
 </div>
 
 <div class="panel">
-    <h3>Test Result</h3>
-    <div id="status" class="status">Waiting...</div>
-    <pre id="result">No request sent.</pre>
+<h3>HTTP Result</h3>
+<div id="status">Waiting...</div>
+<pre id="output">No request sent.</pre>
 </div>
 
 <div class="panel">
-    <h3>Assessment</h3>
-    <pre id="assessment">Waiting for test...</pre>
+<h3>CORS Headers</h3>
+<pre id="cors">Waiting...</pre>
 </div>
 
+<div class="panel">
+<h3>Assessment</h3>
+<pre id="assessment">Waiting...</pre>
 </div>
+
+<div class="panel">
+<h3>Firefox Network Verification</h3>
+<p class="small">
+1. Open Developer Tools → Network.<br>
+2. Run the test again.<br>
+3. Select the request to the API.<br>
+4. Inspect Request Headers and check whether a Cookie header
+was sent. Do not copy or disclose its value.<br>
+5. Check whether an OPTIONS request occurred before GET.
+</p>
+</div>
+
+</main>
 
 <script>
-function toggleToken() {
-    const enabled = document.getElementById("auth").value === "bearer";
-    document.getElementById("tokenBox").classList.toggle("hidden", !enabled);
-}
+async function test(){
+ const urlInput=document.getElementById("url").value.trim();
+ const credentials=document.getElementById("credentials").value;
+ const status=document.getElementById("status");
+ const output=document.getElementById("output");
+ const cors=document.getElementById("cors");
+ const assessment=document.getElementById("assessment");
+ const button=document.getElementById("run");
 
-async function runTest() {
-    const button = document.getElementById("run");
-    const statusBox = document.getElementById("status");
-    const resultBox = document.getElementById("result");
-    const assessmentBox = document.getElementById("assessment");
+ let url;
 
-    const url = document.getElementById("url").value.trim();
-    const auth = document.getElementById("auth").value;
-    const tokenInput = document.getElementById("token");
-    const credentials = document.getElementById("credentials").value;
+ try{
+   url=new URL(urlInput);
+   if(!["https:","http:"].includes(url.protocol))
+     throw new Error();
+ }catch{
+   alert("Enter a valid HTTP or HTTPS URL");
+   return;
+ }
 
-    if (!url) {
-        alert("Enter a target URL");
-        return;
-    }
+ button.disabled=true;
+ status.textContent="Testing...";
+ output.textContent="Sending request...";
+ cors.textContent="Waiting...";
+ assessment.textContent="Waiting...";
 
-    let parsed;
-    try {
-        parsed = new URL(url);
-        if (!["https:", "http:"].includes(parsed.protocol)) {
-            throw new Error("Invalid protocol");
-        }
-    } catch {
-        alert("Enter a valid HTTP or HTTPS URL");
-        return;
-    }
+ try{
+   const response=await fetch(url.href,{
+     method:"GET",
+     mode:"cors",
+     credentials:credentials,
+     headers:{
+       "Accept":"application/json"
+     },
+     cache:"no-store"
+   });
 
-    let token = "";
-    if (auth === "bearer") {
-        token = tokenInput.value.trim();
-        if (!token) {
-            alert("Enter your authorized test token");
-            return;
-        }
-    }
+   const body=await response.text();
 
-    const headers = {
-        "Accept": "application/json"
-    };
+   const headers={};
+   response.headers.forEach((v,k)=>{
+     headers[k]=v;
+   });
 
-    if (auth === "bearer") {
-        headers["Authorization"] = "Bearer " + token;
-    }
+   status.textContent=
+     "HTTP "+response.status+" "+response.statusText;
 
-    button.disabled = true;
-    statusBox.textContent = "Testing...";
-    resultBox.textContent = "Sending request...";
-    assessmentBox.textContent = "Waiting...";
+   output.textContent=
+     "URL: "+url.href+
+     "\nStatus: "+response.status+
+     "\n\nResponse Body:\n"+body;
 
-    try {
-        const response = await fetch(url, {
-            method: "GET",
-            mode: "cors",
-            credentials: credentials,
-            headers: headers
-        });
+   const selected={};
+   [
+     "access-control-allow-origin",
+     "access-control-allow-credentials",
+     "access-control-allow-methods",
+     "access-control-allow-headers",
+     "vary"
+   ].forEach(name=>{
+     selected[name]=headers[name] || "Not exposed / absent";
+   });
 
-        const responseText = await response.text();
+   cors.textContent=JSON.stringify(selected,null,2);
 
-        const visibleHeaders = {};
-        response.headers.forEach((value, key) => {
-            visibleHeaders[key] = value;
-        });
+   if(response.status===401){
+     assessment.textContent=
+       "401 Unauthorized.\n"+
+       "The server did not accept this request as authenticated.\n\n"+
+       "Possible causes:\n"+
+       "- Cookie was not sent.\n"+
+       "- Cookie was sent but rejected.\n"+
+       "- API requires an additional authentication mechanism.\n\n"+
+       "Check Firefox Network → Request Headers.\n"+
+       "JavaScript cannot inspect the outgoing Cookie header.";
+   }
+   else if(response.status===403){
+     assessment.textContent=
+       "403 Forbidden.\n"+
+       "The server denied access. Check account permissions.";
+   }
+   else if(response.ok){
+     assessment.textContent=
+       "Readable cross-origin response.\n"+
+       "Inspect the body for sensitive account information.\n"+
+       "Confirm cookie transmission in Firefox Network.\n"+
+       "A successful response alone does not establish a vulnerability.";
+   }
+   else{
+     assessment.textContent=
+       "HTTP error response received.\n"+
+       "Review the status and response body.";
+   }
 
-        statusBox.textContent =
-            "HTTP " + response.status + " " + response.statusText;
-
-        resultBox.textContent =
-            "URL: " + url +
-            "\nMethod: GET" +
-            "\nStatus: " + response.status +
-            "\nResponse Headers:\n" +
-            JSON.stringify(visibleHeaders, null, 2) +
-            "\n\nResponse Body:\n" + responseText;
-
-        if (response.status === 401) {
-            assessmentBox.textContent =
-                "Authentication Required (401).\n" +
-                "The browser received a readable HTTP response, " +
-                "but no authenticated data was demonstrated.";
-        } else if (response.status === 403) {
-            assessmentBox.textContent =
-                "Forbidden (403).\n" +
-                "The server denied access. This is not proof of CORS exploitation.";
-        } else if (response.ok) {
-            assessmentBox.textContent =
-                "Readable cross-origin response.\n" +
-                "The browser allowed JavaScript to read this response.\n" +
-                "Inspect the body and determine whether sensitive data was exposed.\n" +
-                "A manually supplied token does not prove victim exploitability.";
-        } else {
-            assessmentBox.textContent =
-                "Readable HTTP error response.\n" +
-                "Review the status and body manually.";
-        }
-
-    } catch (error) {
-        statusBox.textContent = "Request failed / CORS blocked";
-
-        resultBox.textContent =
-            "Browser error: " + error.message +
-            "\n\nThe browser did not expose the response to this page.";
-
-        assessmentBox.textContent =
-            "Could be a CORS rejection, network failure, DNS/TLS error, " +
-            "or failed preflight.\n\n" +
-            "Check the browser Network panel for OPTIONS and GET requests. " +
-            "JavaScript cannot reliably distinguish these failure causes.";
-    } finally {
-        token = "";
-        tokenInput.value = "";
-        button.disabled = false;
-    }
+ }catch(error){
+   status.textContent="Fetch failed / CORS or network error";
+   output.textContent=error.message;
+   cors.textContent=
+     "Response headers unavailable to JavaScript.";
+   assessment.textContent=
+     "The browser did not expose a readable response.\n\n"+
+     "Possible causes include CORS rejection, failed preflight, "+
+     "network failure, or browser cookie restrictions.\n"+
+     "Inspect Firefox Network to distinguish them.";
+ }finally{
+   button.disabled=false;
+ }
 }
 </script>
 </body>
