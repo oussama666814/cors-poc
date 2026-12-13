@@ -68,14 +68,18 @@ async function runTest() {
 
     try {
         const options = {
-            method,
-            credentials,
-            mode: "cors",
-            headers: {
-                "Content-Type": "application/json"
-            }
-        };
+    method,
+    credentials: "include",
+    mode: "cors"
+};
 
+if (!["GET", "HEAD"].includes(method)) {
+    options.headers = {
+        "Content-Type": "application/json"
+    };
+
+    options.body = body;
+}
         if (!["GET", "HEAD"].includes(method)) {
             options.body = body;
         }
