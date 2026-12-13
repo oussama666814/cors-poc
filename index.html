@@ -2,166 +2,245 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CORS Dragon PoC</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dragon CORS Tester</title>
 <style>
+* { box-sizing: border-box; }
 body {
-    background:#111827;color:#eee;font-family:Arial;
-    max-width:850px;margin:25px auto;padding:15px;
+    margin: 0;
+    padding: 20px;
+    background: #10141c;
+    color: #e6edf3;
+    font-family: Arial, sans-serif;
 }
-h2 {color:#60a5fa}
-label {display:block;margin-top:14px}
-input,select,textarea,button {
-    width:100%;box-sizing:border-box;padding:12px;
-    margin-top:6px;background:#1f2937;color:white;
-    border:1px solid #475569;border-radius:6px;
+.container {
+    max-width: 850px;
+    margin: auto;
 }
-textarea {height:110px;font-family:monospace}
-button {background:#2563eb;cursor:pointer;margin-top:20px}
+h1 { color: #58a6ff; }
+.panel {
+    background: #191f2b;
+    border: 1px solid #303b4b;
+    border-radius: 10px;
+    padding: 16px;
+    margin: 15px 0;
+}
+label {
+    display: block;
+    margin: 12px 0 6px;
+    color: #b9c5d3;
+}
+input, select, textarea {
+    width: 100%;
+    padding: 11px;
+    border-radius: 6px;
+    border: 1px solid #3b4657;
+    background: #0d1117;
+    color: white;
+}
+textarea {
+    min-height: 100px;
+    resize: vertical;
+}
+button {
+    background: #238636;
+    color: white;
+    border: 0;
+    padding: 12px 18px;
+    border-radius: 6px;
+    cursor: pointer;
+    margin-top: 15px;
+    font-weight: bold;
+}
+button:disabled { opacity: .5; }
 pre {
-    background:#020617;padding:15px;border-radius:7px;
-    white-space:pre-wrap;overflow-wrap:anywhere;
+    background: #0d1117;
+    padding: 12px;
+    border-radius: 6px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    overflow-x: auto;
 }
-.note {color:#cbd5e1;font-size:13px}
+.status { font-weight: bold; }
+.muted { color: #9da7b3; font-size: 13px; }
+.hidden { display: none; }
 </style>
 </head>
 <body>
+<div class="container">
 
-<h2>🐉 CORS Dragon PoC</h2>
-<p class="note">
-Use only on applications you own or are authorized to test.
-Tokens are kept in page memory and are not saved.
-</p>
+<h1>🐉 Dragon CORS Tester</h1>
+<p class="muted">External-origin API response testing</p>
 
-<label>Target URL</label>
-<input id="url" placeholder="https://target.com/api/profile">
+<div class="panel">
+    <label>Target URL</label>
+    <input id="url"
+    value="https://app.schoolinks.com/api/v1/sl_users/me/">
 
-<label>HTTP Method</label>
-<select id="method">
-<option>GET</option>
-<option>POST</option>
-<option>PUT</option>
-<option>PATCH</option>
-<option>DELETE</option>
-</select>
+    <label>HTTP Method</label>
+    <select id="method">
+        <option>GET</option>
+    </select>
 
-<label>Authentication</label>
-<select id="auth">
-<option value="none">No Authentication</option>
-<option value="bearer">Bearer Token</option>
-</select>
+    <label>Authentication</label>
+    <select id="auth" onchange="toggleToken()">
+        <option value="none">Without Authorization</option>
+        <option value="bearer">Bearer Token</option>
+    </select>
 
-<label>Bearer Token</label>
-<input id="token" type="password" placeholder="Paste test token">
+    <div id="tokenBox" class="hidden">
+        <label>Bearer Token (test account only)</label>
+        <input id="token" type="password"
+        placeholder="Paste your test token">
+        <p class="muted">
+            Token is not saved or displayed in results.
+        </p>
+    </div>
 
-<label>Browser Cookies</label>
-<select id="credentials">
-<option value="include">Include eligible cookies</option>
-<option value="omit">Without cookies</option>
-</select>
+    <label>Request Body (optional)</label>
+    <textarea id="body"
+    placeholder="GET request does not require a body"></textarea>
 
-<label>Request Body</label>
-<textarea id="body">{"test":"cors-poc"}</textarea>
+    <label>Credentials</label>
+    <select id="credentials">
+        <option value="omit">Omit cookies</option>
+        <option value="include">Include eligible cookies</option>
+    </select>
 
-<button id="run">Start CORS Test</button>
+    <button id="run" onclick="runTest()">Start CORS Test</button>
+</div>
 
-<h3>Results</h3>
-<pre id="result">Waiting...</pre>
+<div class="panel">
+    <h3>Test Result</h3>
+    <div id="status" class="status">Waiting...</div>
+    <pre id="result">No request sent.</pre>
+</div>
+
+<div class="panel">
+    <h3>Assessment</h3>
+    <pre id="assessment">Waiting for test...</pre>
+</div>
+
+</div>
 
 <script>
-const $ = id => document.getElementById(id);
-
-$("run").onclick = runTest;
+function toggleToken() {
+    const enabled = document.getElementById("auth").value === "bearer";
+    document.getElementById("tokenBox").classList.toggle("hidden", !enabled);
+}
 
 async function runTest() {
-    const url = $("url").value.trim();
-    const method = $("method").value;
-    const auth = $("auth").value;
-    const token = $("token").value.trim();
-    const credentials = $("credentials").value;
-    const body = $("body").value.trim();
+    const button = document.getElementById("run");
+    const statusBox = document.getElementById("status");
+    const resultBox = document.getElementById("result");
+    const assessmentBox = document.getElementById("assessment");
 
-    const output = $("result");
+    const url = document.getElementById("url").value.trim();
+    const auth = document.getElementById("auth").value;
+    const tokenInput = document.getElementById("token");
+    const credentials = document.getElementById("credentials").value;
 
     if (!url) {
-        output.textContent = "Enter target URL.";
+        alert("Enter a target URL");
         return;
     }
 
+    let parsed;
     try {
-        const parsed = new URL(url);
-        if (!["http:", "https:"].includes(parsed.protocol))
-            throw new Error("Only HTTP/HTTPS URLs are supported.");
-    } catch(e) {
-        output.textContent = "Invalid URL: " + e.message;
+        parsed = new URL(url);
+        if (!["https:", "http:"].includes(parsed.protocol)) {
+            throw new Error("Invalid protocol");
+        }
+    } catch {
+        alert("Enter a valid HTTP or HTTPS URL");
         return;
     }
 
-    if (auth === "bearer" && !token) {
-        output.textContent = "Enter a test Bearer token.";
-        return;
+    let token = "";
+    if (auth === "bearer") {
+        token = tokenInput.value.trim();
+        if (!token) {
+            alert("Enter your authorized test token");
+            return;
+        }
     }
 
-    const options = {
-        method: method,
-        mode: "cors",
-        credentials: credentials,
-        headers: {}
+    const headers = {
+        "Accept": "application/json"
     };
 
     if (auth === "bearer") {
-        options.headers["Authorization"] = "Bearer " + token;
+        headers["Authorization"] = "Bearer " + token;
     }
 
-    if (["POST","PUT","PATCH"].includes(method)) {
-        options.headers["Content-Type"] = "application/json";
-
-        try {
-            JSON.parse(body);
-        } catch {
-            output.textContent = "Invalid JSON body.";
-            return;
-        }
-
-        options.body = body;
-    }
-
-    output.textContent =
-        "Sending request...\n" +
-        "Method: " + method +
-        "\nCredentials: " + credentials +
-        "\nBearer: " + (auth === "bearer" ? "Enabled" : "Disabled") +
-        "\n\nCheck DevTools > Network for OPTIONS Preflight.";
-
-    $("run").disabled = true;
+    button.disabled = true;
+    statusBox.textContent = "Testing...";
+    resultBox.textContent = "Sending request...";
+    assessmentBox.textContent = "Waiting...";
 
     try {
-        const response = await fetch(url, options);
-        const responseBody = await response.text();
-
-        let headers = "";
-        response.headers.forEach((value,name) => {
-            headers += name + ": " + value + "\n";
+        const response = await fetch(url, {
+            method: "GET",
+            mode: "cors",
+            credentials: credentials,
+            headers: headers
         });
 
-        output.textContent =
-            "CORS RESULT: RESPONSE READABLE\n\n" +
-            "HTTP Status: " + response.status +
-            "\nMethod: " + method +
-            "\nFinal URL: " + response.url +
-            "\n\nVisible Response Headers:\n" +
-            headers +
-            "\nResponse Body:\n" + responseBody +
-            "\n\nNote: Readable response does not prove vulnerability.";
+        const responseText = await response.text();
 
-    } catch(error) {
-        output.textContent =
-            "FETCH FAILED OR CORS BLOCKED\n\n" +
-            error.name + ": " + error.message +
-            "\n\nInspect OPTIONS and actual request in DevTools Network.";
+        const visibleHeaders = {};
+        response.headers.forEach((value, key) => {
+            visibleHeaders[key] = value;
+        });
+
+        statusBox.textContent =
+            "HTTP " + response.status + " " + response.statusText;
+
+        resultBox.textContent =
+            "URL: " + url +
+            "\nMethod: GET" +
+            "\nStatus: " + response.status +
+            "\nResponse Headers:\n" +
+            JSON.stringify(visibleHeaders, null, 2) +
+            "\n\nResponse Body:\n" + responseText;
+
+        if (response.status === 401) {
+            assessmentBox.textContent =
+                "Authentication Required (401).\n" +
+                "The browser received a readable HTTP response, " +
+                "but no authenticated data was demonstrated.";
+        } else if (response.status === 403) {
+            assessmentBox.textContent =
+                "Forbidden (403).\n" +
+                "The server denied access. This is not proof of CORS exploitation.";
+        } else if (response.ok) {
+            assessmentBox.textContent =
+                "Readable cross-origin response.\n" +
+                "The browser allowed JavaScript to read this response.\n" +
+                "Inspect the body and determine whether sensitive data was exposed.\n" +
+                "A manually supplied token does not prove victim exploitability.";
+        } else {
+            assessmentBox.textContent =
+                "Readable HTTP error response.\n" +
+                "Review the status and body manually.";
+        }
+
+    } catch (error) {
+        statusBox.textContent = "Request failed / CORS blocked";
+
+        resultBox.textContent =
+            "Browser error: " + error.message +
+            "\n\nThe browser did not expose the response to this page.";
+
+        assessmentBox.textContent =
+            "Could be a CORS rejection, network failure, DNS/TLS error, " +
+            "or failed preflight.\n\n" +
+            "Check the browser Network panel for OPTIONS and GET requests. " +
+            "JavaScript cannot reliably distinguish these failure causes.";
     } finally {
-        $("run").disabled = false;
-        $("token").value = "";
+        token = "";
+        tokenInput.value = "";
+        button.disabled = false;
     }
 }
 </script>
