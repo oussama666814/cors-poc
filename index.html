@@ -195,11 +195,24 @@ https://target.com/api/v2/admin/"></textarea>
 <div class="panel">
   <button id="startBtn" onclick="startBatch()">🚀 بدء الاختبار</button>
   <button id="stopBtn" onclick="stopBatch()" disabled class="danger">⏹️ إيقاف</button>
-  <button onclick="clearResults()" class="warn">🗑️ مسح النتائج</button>
+  <button onclick="clearResults()" class="warn">🗑 مسح النتائج</button>
   <button onclick="downloadReport()" class="info">📥 تقرير Markdown</button>
   <button onclick="downloadJSON()" class="info">📥 JSON</button>
   <div id="progressBar"><div id="progressFill"></div></div>
   <div id="progressText">لم يبدأ الاختبار</div>
+</div>
+
+
+<!-- ============ NULL ORIGIN TESTER (ADDED) ============ -->
+<div class="panel" id="nullOriginPanel">
+  <h2>🕳️ CORS Null Origin Tester</h2>
+  <p style="font-size:13px;color:#8b949e">اختبار Origin: null عبر iframe مع sandbox (Opaque Origin) حقيقي. يستخدم GET فقط ولا يضيف Authorization أو Cookie يدويًا.</p>
+  <label><input type="checkbox" id="nullInclude" checked> credentials: include</label>
+  <label><input type="checkbox" id="nullOmit" checked> credentials: omit</label>
+  <button class="info" id="nullStartBtn" onclick="startNullOriginTests()">🕳️ بدء اختبار Null Origin</button>
+  <button class="warn" onclick="clearNullResults()">مسح نتائج Null</button>
+  <div id="nullProgress" style="font-size:12px;color:#8b949e;margin:8px 0">لم يبدأ اختبار Null Origin</div>
+  <div id="nullResults"><div id="emptyState">لا توجد نتائج Null Origin بعد</div></div>
 </div>
 
 <!-- ============ RESULTS ============ -->
@@ -734,6 +747,105 @@ function downloadJSON() {
   a.download = 'cors-results-' + Date.now() + '.json';
   a.click();
   URL.revokeObjectURL(url);
+}
+
+
+/* ============================================================
+   NULL ORIGIN TESTER — added independently; existing tester kept
+   ============================================================ */
+const nullOriginResults = [];
+let nullOriginRunning = false;
+
+function nullOriginFrameTest(target, credentials) {
+  return new Promise((resolve) => {
+    const id = 'null-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+    const timeout = setTimeout(() => finish({ target, credentials, readable:false, error:'Timeout — no result received', classification:'INCONCLUSIVE' }), 15000);
+    function finish(result) {
+      clearTimeout(timeout);
+      window.removeEventListener('message', onMessage);
+      frame.remove();
+      resolve(result);
+    }
+    function onMessage(event) {
+      if (event.source !== frame.contentWindow || !event.data || event.data.__nullCorsId !== id) return;
+      finish({ target, credentials, ...event.data.result });
+    }
+    const frame = document.createElement('iframe');
+    frame.style.display = 'none';
+    frame.setAttribute('sandbox', 'allow-scripts'); // no allow-same-origin => opaque/null origin
+    frame.setAttribute('referrerpolicy', 'no-referrer');
+    window.addEventListener('message', onMessage);
+    const config = JSON.stringify({ id, target, credentials });
+    frame.srcdoc = `<!doctype html><meta charset="utf-8"><script>
+      const cfg = ${config};
+      (async () => {
+        const started = performance.now();
+        try {
+          const response = await fetch(cfg.target, { method: 'GET', mode: 'cors', credentials: cfg.credentials, cache: 'no-store' });
+          const text = await response.text();
+          const result = { readable:true, status:response.status, statusText:response.statusText,
+            acao:response.headers.get('access-control-allow-origin'),
+            acac:response.headers.get('access-control-allow-credentials'),
+            contentType:response.headers.get('content-type'), bodyLength:text.length,
+            bodyPreview:text.slice(0,1200), elapsed:Math.round(performance.now()-started),
+            classification:'READABLE_RESPONSE' };
+          parent.postMessage({__nullCorsId:cfg.id,result}, '*');
+        } catch (e) {
+          parent.postMessage({__nullCorsId:cfg.id,result:{readable:false, error:e.name+': '+e.message,
+            elapsed:Math.round(performance.now()-started), classification:'CORS_OR_NETWORK_BLOCKED'}}, '*');
+        }
+      })();
+    <\/script>`;
+    document.body.appendChild(frame);
+  });
+}
+
+async function startNullOriginTests() {
+  if (nullOriginRunning) return;
+  const urls = parseUrls(document.getElementById('urlsInput').value);
+  if (!urls.length) { alert('أدخل URLs أولاً في القائمة الرئيسية'); return; }
+  const modes = [];
+  if (document.getElementById('nullInclude').checked) modes.push('include');
+  if (document.getElementById('nullOmit').checked) modes.push('omit');
+  if (!modes.length) { alert('اختر include أو omit'); return; }
+  nullOriginRunning = true;
+  const btn = document.getElementById('nullStartBtn'); btn.disabled = true;
+  let done = 0; const total = urls.length * modes.length;
+  for (const target of urls) {
+    for (const credentials of modes) {
+      const result = await nullOriginFrameTest(target, credentials);
+      // A readable 2xx is evidence of CORS readability, not by itself proof of authenticated data exposure.
+      if (result.readable && result.status >= 200 && result.status < 300 && credentials === 'include') {
+        result.classification = 'READABLE_WITH_INCLUDE_AUTH_UNVERIFIED';
+      }
+      nullOriginResults.push(result);
+      done++;
+      document.getElementById('nullProgress').textContent = `Null Origin: ${done}/${total}`;
+      renderNullOriginResults();
+    }
+  }
+  nullOriginRunning = false; btn.disabled = false;
+  document.getElementById('nullProgress').textContent = `انتهى الاختبار: ${done} تجربة`;
+}
+
+function renderNullOriginResults() {
+  const box = document.getElementById('nullResults'); box.innerHTML = '';
+  for (const r of nullOriginResults) {
+    const card = document.createElement('details'); card.className = 'result-card ' + (r.classification === 'READABLE_WITH_INCLUDE_AUTH_UNVERIFIED' ? 'samesite' : '');
+    const summary = document.createElement('summary');
+    summary.innerHTML = `<span class="badge badge-method">NULL</span><span class="badge badge-status">${esc(r.credentials)}</span><span class="result-url">${esc(r.target)}</span><span class="badge badge-other">${esc(r.classification)}</span>`;
+    const content = document.createElement('div'); content.className = 'details-content';
+    const fields = [ ['Readable by JS', r.readable ? 'YES' : 'NO'], ['HTTP status', r.status ?? 'N/A'], ['ACAO', r.acao ?? 'not exposed'], ['ACAC', r.acac ?? 'not exposed'], ['Content-Type', r.contentType ?? 'N/A'], ['Response length', r.bodyLength ?? 'N/A'], ['Elapsed', r.elapsed ?? 'N/A'], ['Error', r.error ?? 'None'] ];
+    content.innerHTML = '<dl class="kv">' + fields.map(([k,v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('') + '</dl>' + '<div class="reason warn">' + (r.classification === 'READABLE_WITH_INCLUDE_AUTH_UNVERIFIED' ? 'استجابة مقروءة مع include. يجب التأكد من إرسال جلسة صالحة ومن أن البيانات خاصة قبل تأكيد الثغرة.' : 'هذه النتيجة وحدها لا تثبت وجود ثغرة CORS قابلة للاستغلال.') + '</div>' + (r.bodyPreview ? '<h3>Response preview (redact sensitive data)</h3><pre>' + esc(r.bodyPreview) + '</pre>' : '');
+    card.append(summary, content); box.appendChild(card);
+  }
+}
+
+function clearNullResults() {
+  if (nullOriginRunning) { alert('انتظر انتهاء الاختبار أولاً'); return; }
+  nullOriginResults.length = 0;
+  document.getElementById('nullProgress').textContent = 'لم يبدأ اختبار Null Origin';
+  document.getElementById('nullResults').innerHTML = '<div id="emptyState">لا توجد نتائج Null Origin بعد</div>';
 }
 
 /* ============================================================
